@@ -76,7 +76,7 @@ export class Scanner {
     private deps: ScannerDeps,
   ) {
     this.pollIntervalMs = deps.pollIntervalMs ?? 2500;
-    // 워커가 네이버 요청 속도 제한(분당 30건) 때문에 글을 차례로 처리해서, 결과가 많으면 1~2분이 걸린다.
+    // 워커는 네이버 요청 속도를 제한해(분당 120개 블로그) 결과가 많으면 수십 초가 걸린다.
     this.maxPolls = deps.maxPolls ?? 20;
   }
 

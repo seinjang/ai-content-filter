@@ -10,8 +10,10 @@ class Settings(BaseSettings):
 
     score_cache_ttl_sec: int = 60 * 60 * 24 * 3
     unavailable_cache_ttl_sec: int = 60 * 60
-    crawl_min_interval_sec: float = 1.0
-    sample_posts: int = 5
+    # 속도 우선: 표본 3개(정확도 소폭 하락), 호스트당 0.5초 간격.
+    # 워커 4개 기준 네이버에 최대 초당 8건.
+    crawl_min_interval_sec: float = 0.5
+    sample_posts: int = 3
     naver_rss_base: str = "https://rss.blog.naver.com"
     naver_post_base: str = "https://m.blog.naver.com"
 
