@@ -9,7 +9,7 @@ from itertools import combinations
 
 from app.parsers import FeedPost, PostContent
 
-EXTRACTOR_VERSION = "signals-v1"
+EXTRACTOR_VERSION = "signals-v2"
 
 AFFILIATE_DOMAINS = (
     "link.coupang.com",
@@ -98,6 +98,35 @@ def has_personal_markers(post: PostContent) -> bool:
     return bool(PERSONAL_MARKERS.search(post.text))
 
 
+_NUMBERED = re.compile(r"^\s*(\d{1,2}\s*[.)]\s|[①-⑩]|0\d\s)")
+_FORMAL_END = re.compile(r"(습니다|입니다|됩니다|합니다|ㅂ니다)[.!?\s]*$")
+_CASUAL = re.compile(r"[ㅋㅎㅠㅜ]{2,}|~|!!|\^\^|;;|[\U0001F300-\U0001FAFF☀-➿]")
+
+
+def numbered_outline(post: PostContent) -> bool:
+    """'1. ○○ 2. ○○' 식 번호 소제목이 3개 이상. 소제목 서식을 안 쓴 글도 있어 짧은 문단까지 본다."""
+    lines = post.headings + [p for p in post.paragraphs if len(p) <= 60]
+    return sum(bool(_NUMBERED.match(line)) for line in lines) >= 3
+
+
+def machine_style(post: PostContent) -> float:
+    """구어 표현 없이 '~습니다'로만 쓴 정도(0~1). 생성형·양산형 글의 문체 특징.
+
+    보정용 블로그 180개 기준 격식체 비율 중앙값 0.17, 상위 25% 0.44. ㅋㅋ·~·이모지가
+    1000자당 2개 이상이면 사람이 쓴 글로 보고 0이 된다.
+    """
+    sentences = [p for p in post.paragraphs if len(p) >= 15]
+    if not sentences:
+        return 0.0
+    formal = sum(bool(_FORMAL_END.search(s)) for s in sentences) / len(sentences)
+    casual_per_1k = len(_CASUAL.findall(post.text)) / max(1, len(post.text)) * 1000
+    return _ramp(formal, 0.45, 0.75) * (1 - _ramp(casual_per_1k, 0.3, 2.0))
+
+
+def _ramp(x: float, low: float, high: float) -> float:
+    return max(0.0, min(1.0, (x - low) / (high - low)))
+
+
 SPONSORED_PHRASES = (*AFFILIATE_PHRASES, "협찬", "원고료", "제공받아", "업체로부터", "지원받아")
 TEMPLATE_TITLE = re.compile(
     r"총정리|TOP ?\d|BEST ?\d|추천 ?순위|가격 ?비교|비교 ?정리", re.IGNORECASE
@@ -146,6 +175,8 @@ def extract_blog_signals(
         "keyword_density": round(_mean([keyword_density(s) for s in samples]), 3),
         "template_heading_score": round(_mean([template_heading_score(s) for s in samples]), 3),
         "personal_marker_ratio": round(_mean([float(has_personal_markers(s)) for s in samples]), 3),
+        "numbered_heading_ratio": round(_mean([float(numbered_outline(s)) for s in samples]), 3),
+        "machine_style": round(_mean([machine_style(s) for s in samples]), 3),
         "avg_image_count": round(_mean([float(len(s.image_urls)) for s in samples]), 1),
         "avg_text_length": round(_mean([float(len(s.text)) for s in samples]), 1),
     }

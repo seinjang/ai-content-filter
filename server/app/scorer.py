@@ -1,12 +1,18 @@
-"""rule v1 스코어러: 신호별 위험도(0~1)를 가중합해 0~100 점수와 근거를 만든다.
+"""규칙 스코어러: 신호별 위험도(0~1)를 합쳐 0~100 점수와 근거를 만든다.
 
-임계값과 가중치는 직관에 기반한 초기값이며, 평가셋 구축 후 조정한다.
+블로그(rule-v2)는 신호를 독립된 증거로 보고 noisy-OR로 합친다: 1 - Π(1 - 가중치 × 위험도).
+가중치는 그 신호 하나만으로 올라갈 수 있는 최대치(≤0.5)라서, 신호 하나로는 '보통'까지만 가고
+강한 신호가 두 개 이상 겹쳐야 '높음'(70+)이 된다. 기준값은 실제 검색 결과 블로그 180개의
+분포(2026-11-29)로 맞췄다. 높음 약 3%, 보통 약 23%.
+
+요약문·본문(글 단위)은 아직 가중합을 쓴다.
 """
 
+import math
 from collections.abc import Callable
 from dataclasses import dataclass
 
-SCORING_VERSION = "rule-v1"
+SCORING_VERSION = "rule-v2"
 
 
 def _ramp(x: float, low: float, high: float) -> float:
@@ -24,23 +30,22 @@ class Rule:
 
 
 RULES = [
-    Rule("posts_per_day_30d", 0.30, 1.0, 5.0, lambda v: f"최근 30일 하루 평균 {v:.1f}개 포스팅"),
-    Rule("affiliate_ratio", 0.20, 0.0, 1.0, lambda v: f"제휴 링크가 있는 글 비율 {v:.0%}"),
+    Rule("posts_per_day_30d", 0.50, 2.0, 6.0, lambda v: f"최근 30일 하루 평균 {v:.1f}개 포스팅"),
+    Rule("affiliate_ratio", 0.50, 0.0, 0.6, lambda v: f"제휴 링크가 있는 글 비율 {v:.0%}"),
+    Rule("machine_style", 0.45, 0.0, 1.0, lambda v: "구어 표현 없이 정형화된 '~습니다' 문체"),
+    Rule("numbered_heading_ratio", 0.40, 0.3, 0.8, lambda v: "글마다 '1. 2. 3.' 번호 소제목 틀"),
     Rule(
-        "title_similarity",
-        0.15,
-        0.30,
-        0.70,
-        lambda v: f"제목이 정형화된 틀을 반복 (유사도 {v:.2f})",
+        "template_heading_score", 0.35, 0.0, 0.5, lambda v: "목차·총정리·마무리 등 템플릿형 소제목"
     ),
     Rule(
-        "template_heading_score", 0.15, 0.0, 1.0, lambda v: "목차·총정리·마무리 등 템플릿형 소제목"
+        "title_similarity", 0.30, 0.28, 0.45, lambda v: f"제목이 정형화된 틀 반복 (유사도 {v:.2f})"
     ),
-    Rule("category_entropy", 0.10, 1.5, 3.5, lambda v: "서로 관련 없는 주제를 폭넓게 다룸"),
+    Rule("category_entropy", 0.25, 2.0, 3.3, lambda v: "서로 관련 없는 주제를 폭넓게 다룸"),
     Rule(
-        "keyword_density", 0.10, 0.03, 0.10, lambda v: f"제목 키워드를 본문에 과하게 반복 ({v:.2f})"
+        "keyword_density", 0.25, 0.10, 0.20, lambda v: f"제목 키워드를 본문에 과하게 반복 ({v:.2f})"
     ),
 ]
+BLOG_PERSONAL_DISCOUNT = 0.4  # 경험 글 비율만큼 점수를 최대 40% 깎는다
 PERSONAL_DISCOUNT = 0.15
 REASON_THRESHOLD = 0.5
 
@@ -82,14 +87,18 @@ ARTICLE_RULES = [
 
 
 def score_article(signals: dict) -> tuple[int, list[str]]:
-    return score_blog(signals, ARTICLE_RULES)
+    return _score(signals, ARTICLE_RULES, noisy_or=False)
 
 
 def score_snippet(signals: dict) -> tuple[int, list[str]]:
-    return score_blog(signals, SNIPPET_RULES)
+    return _score(signals, SNIPPET_RULES, noisy_or=False)
 
 
-def score_blog(signals: dict, rules: list[Rule] = RULES) -> tuple[int, list[str]]:
+def score_blog(signals: dict) -> tuple[int, list[str]]:
+    return _score(signals, RULES, noisy_or=True)
+
+
+def _score(signals: dict, rules: list[Rule], *, noisy_or: bool) -> tuple[int, list[str]]:
     contributions = []
     for rule in rules:
         value = signals.get(rule.signal, 0.0)
@@ -97,7 +106,11 @@ def score_blog(signals: dict, rules: list[Rule] = RULES) -> tuple[int, list[str]
         contributions.append((rule.weight * risk, risk, rule, value))
 
     personal = signals.get("personal_marker_ratio", 0.0)
-    total = sum(c for c, *_ in contributions) - PERSONAL_DISCOUNT * personal
+    if noisy_or:
+        total = 1 - math.prod(1 - c for c, *_ in contributions)
+        total *= 1 - BLOG_PERSONAL_DISCOUNT * personal
+    else:
+        total = sum(c for c, *_ in contributions) - PERSONAL_DISCOUNT * personal
     score = round(max(0.0, min(1.0, total)) * 100)
 
     # low 판정에 위험 근거를 붙이면 초록 배지와 어긋나므로 medium 이상에서만 보여준다.

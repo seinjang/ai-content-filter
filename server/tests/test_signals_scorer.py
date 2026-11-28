@@ -11,6 +11,8 @@ from app.signals import (
     extract_snippet_signals,
     is_affiliate,
     keyword_density,
+    machine_style,
+    numbered_outline,
     posts_per_day,
     template_heading_score,
     title_similarity,
@@ -87,7 +89,6 @@ def test_template_blog_scores_high_with_reasons():
 
     assert signals["posts_per_day_30d"] > 4
     assert level_for(score) == "high"
-    assert reasons[0].startswith("최근 30일 하루 평균")
     assert any("제휴 링크" in r for r in reasons)
     assert len(reasons) <= 4
 
@@ -102,10 +103,10 @@ def test_personal_blog_scores_low():
 
 
 def test_low_score_hides_risk_reasons():
-    # 실제 공식 블로그 사례: 주제는 넓지만 경험 글이 많아 점수 0
+    # 실제 공식 블로그 사례: 주제는 넓지만 경험 글이 많아 낮음
     signals = {"category_entropy": 2.57, "personal_marker_ratio": 0.8}
     score, reasons = score_blog(signals)
-    assert score == 0
+    assert level_for(score) == "low"
     assert reasons == ["직접 경험을 담은 표현이 자주 등장 (감점 요인)"]
 
 
@@ -119,7 +120,7 @@ def test_score_is_bounded_and_handles_missing_signals():
         "category_entropy": 10,
         "keyword_density": 1,
     }
-    assert score_blog(maxed)[0] == 100
+    assert 90 <= score_blog(maxed)[0] <= 100
 
 
 @pytest.mark.parametrize(
@@ -161,3 +162,38 @@ def test_hashtags_are_not_double_counted_as_keyword_repetition():
     article = extract_article_signals(post)
     assert article["hashtag_count"] == 7
     assert article["keyword_density"] == 0.0
+
+
+def test_numbered_outline_counts_headings_and_short_paragraphs():
+    outline = PostContent(
+        title="t",
+        headings=["1. 국민연금 적립금 감소"],
+        paragraphs=["2. 왜 줄었을까?", "3) 수령액에 영향은?", "긴 본문 문단입니다. " * 10],
+    )
+    assert numbered_outline(outline)
+    assert not numbered_outline(PostContent(title="t", paragraphs=["1. 하나", "2. 둘"]))
+
+
+def test_machine_style_needs_formal_endings_without_casual_marks():
+    formal = ["국민연금 적립금이 3개월 만에 202조원 감소했습니다."] * 8
+    assert machine_style(PostContent(title="t", paragraphs=formal)) == 1.0
+    chatty = formal + ["오늘 진짜 맛있었어요ㅋㅋ 또 가야지~"] * 2
+    assert machine_style(PostContent(title="t", paragraphs=chatty)) == 0.0
+    casual = ["오늘 다녀온 카페 후기를 남겨 봐요 정말 좋았어요"] * 8
+    assert machine_style(PostContent(title="t", paragraphs=casual)) == 0.0
+
+
+def test_single_signal_stays_medium_and_two_strong_signals_reach_high():
+    # 하루 7개를 올려도 다른 증거가 없으면 '보통'까지만 (기관·뉴스형 블로그 오탐 방지)
+    assert level_for(score_blog({"posts_per_day_30d": 7})[0]) == "medium"
+    # 실제 사례(mjso): 다작 + 번호 소제목 + 정형 문체 + 넓은 주제
+    mjso = {
+        "posts_per_day_30d": 5.0,
+        "category_entropy": 3.09,
+        "numbered_heading_ratio": 1.0,
+        "machine_style": 0.95,
+        "personal_marker_ratio": 0.0,
+    }
+    score, reasons = score_blog(mjso)
+    assert level_for(score) == "high"
+    assert "글마다 '1. 2. 3.' 번호 소제목 틀" in reasons
