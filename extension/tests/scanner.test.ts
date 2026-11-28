@@ -61,7 +61,7 @@ describe('Scanner', () => {
     expect(chipText(badges[1]!)).toBe('양산형 의심 낮음');
   });
 
-  it('gives up after maxPolls', async () => {
+  it('stops polling after maxPolls and shows the badge as still queued', async () => {
     const pending = (urls: string[]) =>
       urls.map((url) => ({ url, status: 'pending', blog_id: 'x', score: null, level: null, reasons: [] }));
     const scores = vi.fn(async (urls: string[]) => pending(urls) as ScoreResult[]);
@@ -71,7 +71,7 @@ describe('Scanner', () => {
     await vi.advanceTimersByTimeAsync(100);
 
     expect(scores).toHaveBeenCalledTimes(3);
-    expect([...document.querySelectorAll(BADGE_TAG)].map(chipText)).toEqual(['분석 실패', '분석 실패']);
+    expect([...document.querySelectorAll(BADGE_TAG)].map(chipText)).toEqual(['분석 대기 중', '분석 대기 중']);
   });
 
   it('does not add duplicate badges on rescan and picks up new results', async () => {

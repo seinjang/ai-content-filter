@@ -76,7 +76,8 @@ export class Scanner {
     private deps: ScannerDeps,
   ) {
     this.pollIntervalMs = deps.pollIntervalMs ?? 2500;
-    this.maxPolls = deps.maxPolls ?? 8;
+    // 워커가 네이버 요청 속도 제한(분당 30건) 때문에 글을 차례로 처리해서, 결과가 많으면 1~2분이 걸린다.
+    this.maxPolls = deps.maxPolls ?? 20;
   }
 
   start(): void {
@@ -144,10 +145,12 @@ export class Scanner {
 
     if (!pending.length) return;
     if (attempt + 1 >= this.maxPolls) {
-      this.render(pending, { kind: 'error' });
+      this.render(pending, { kind: 'slow' });
       return;
     }
-    setTimeout(() => void this.fetchAndRender(pending, attempt + 1), this.pollIntervalMs);
+    // 대기열이 길수록 결과가 늦으므로 간격을 늘려 요청 수를 줄인다 (2.5초 → 최대 10초, 총 약 3분).
+    const delay = Math.min(this.pollIntervalMs * (attempt + 1), this.pollIntervalMs * 4);
+    setTimeout(() => void this.fetchAndRender(pending, attempt + 1), delay);
   }
 
   private render(urls: string[], state: Parameters<Badge['update']>[0]): void {
