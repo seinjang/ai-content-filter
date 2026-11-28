@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 
 from app.cache import LOCK_KEY, LOCK_TTL_SEC, SCORE_KEY
 from app.config import settings
-from app.db import Blog, Feedback
+from app.db import Blog, CafeArticle, Feedback
 from app.naver import parse_blog_post_url, parse_cafe_article_url
 from app.parsers import PostContent
 from app.scorer import level_for, score_article, score_snippet
@@ -244,23 +244,46 @@ class FeedbackRequest(BaseModel):
     url: str = Field(max_length=2048)
     label: Literal["spam", "ok"]
     client_id: str | None = Field(default=None, max_length=200)
+    # 사용자가 본 판정. 요약문·본문 판정별 오탐을 나눠 보려고 함께 받는다.
+    basis: Literal["full", "snippet"] | None = None
+    score: int | None = Field(default=None, ge=0, le=100)
 
 
 @app.post("/v1/feedback", status_code=status.HTTP_201_CREATED)
 async def create_feedback(body: FeedbackRequest, session: SessionDep) -> dict:
-    ref = parse_blog_post_url(body.url)
-    if ref is None:
+    if ref := parse_blog_post_url(body.url):
+        await session.execute(
+            insert(Blog)
+            .values(blog_id=ref.blog_id)
+            .on_conflict_do_nothing(index_elements=["blog_id"])
+        )
+        target_type = "blog"
+        target_id = await session.scalar(select(Blog.id).where(Blog.blog_id == ref.blog_id))
+    elif cafe_ref := parse_cafe_article_url(body.url):
+        await session.execute(
+            insert(CafeArticle)
+            .values(cafe=cafe_ref.cafe, article_id=cafe_ref.article_id)
+            .on_conflict_do_nothing(index_elements=["cafe", "article_id"])
+        )
+        target_type = "cafe"
+        target_id = await session.scalar(
+            select(CafeArticle.id).where(
+                CafeArticle.cafe == cafe_ref.cafe, CafeArticle.article_id == cafe_ref.article_id
+            )
+        )
+    else:
         raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_CONTENT, "네이버 블로그 글 URL이 아닙니다"
+            status.HTTP_422_UNPROCESSABLE_CONTENT, "네이버 블로그·카페 글 URL이 아닙니다"
         )
 
-    await session.execute(
-        insert(Blog).values(blog_id=ref.blog_id).on_conflict_do_nothing(index_elements=["blog_id"])
-    )
-    blog_pk = await session.scalar(select(Blog.id).where(Blog.blog_id == ref.blog_id))
     client_hash = hashlib.sha256(body.client_id.encode()).hexdigest() if body.client_id else None
+    context = body.model_dump(include={"basis", "score"}, exclude_none=True) or None
     feedback = Feedback(
-        target_type="blog", target_id=blog_pk, client_hash=client_hash, label=body.label
+        target_type=target_type,
+        target_id=target_id,
+        client_hash=client_hash,
+        label=body.label,
+        context=context,
     )
     session.add(feedback)
     await session.commit()

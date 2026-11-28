@@ -31,12 +31,17 @@ export interface ArticleItem {
 }
 
 export type FeedbackLabel = 'spam' | 'ok';
+/** 피드백할 때 사용자가 본 판정 */
+export interface ShownScore {
+  basis: 'full' | 'snippet';
+  score: number;
+}
 
 export type Message =
   | { type: 'scores'; urls: string[] }
   | { type: 'snippetScores'; items: SnippetItem[] }
   | { type: 'articleScore'; item: ArticleItem }
-  | { type: 'feedback'; url: string; label: FeedbackLabel };
+  | { type: 'feedback'; url: string; label: FeedbackLabel; shown?: ShownScore };
 
 export type ScoresResponse = { ok: true; results: ScoreResult[] } | { ok: false; error: string };
 export type ArticleResponse = { ok: true; result: ScoreResult } | { ok: false; error: string };

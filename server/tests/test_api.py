@@ -4,7 +4,7 @@ import pytest
 from sqlalchemy import select
 
 from app.cache import LOCK_KEY, SCORE_KEY
-from app.db import Blog, Feedback
+from app.db import Blog, CafeArticle, Feedback
 from app.main import app, get_enqueue
 
 POST_A1 = "https://blog.naver.com/blog_a/100"
@@ -216,3 +216,27 @@ async def test_cors_preflight_allows_only_extension_origin(client, origin, allow
         },
     )
     assert (res.headers.get("access-control-allow-origin") == origin) is allowed
+
+
+async def test_feedback_is_stored_per_cafe_article_with_context(client, sessionmaker):
+    for label, basis in [("ok", "snippet"), ("ok", "full")]:
+        res = await client.post(
+            "/v1/feedback",
+            json={"url": CAFE, "label": label, "basis": basis, "score": 42, "client_id": "i"},
+        )
+        assert res.status_code == 201
+
+    async with sessionmaker() as s:
+        articles = (await s.scalars(select(CafeArticle))).all()
+        feedback = (await s.scalars(select(Feedback).order_by(Feedback.id))).all()
+    assert [(a.cafe, a.article_id) for a in articles] == [("somecafe", 12345)]
+    assert all(f.target_type == "cafe" and f.target_id == articles[0].id for f in feedback)
+    assert [f.context for f in feedback] == [
+        {"basis": "snippet", "score": 42},
+        {"basis": "full", "score": 42},
+    ]
+
+
+async def test_feedback_rejects_out_of_range_score(client):
+    body = {"url": CAFE, "label": "ok", "score": 101}
+    assert (await client.post("/v1/feedback", json=body)).status_code == 422

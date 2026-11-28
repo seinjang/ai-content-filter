@@ -18,8 +18,8 @@ export default defineContentScript({
         if (!res.ok) throw new Error(res.error);
         return res.results;
       },
-      async feedback(url, label) {
-        const res = await send<FeedbackResponse>({ type: 'feedback', url, label });
+      async feedback(url, label, shown) {
+        const res = await send<FeedbackResponse>({ type: 'feedback', url, label, shown });
         if (!res.ok) throw new Error(res.error);
       },
     }).start();

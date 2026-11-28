@@ -55,7 +55,7 @@ describe('extractArticle', () => {
 });
 
 describe('cafe badge', () => {
-  it('shows full-body cafe results as solid chips without feedback buttons', async () => {
+  it('shows full-body cafe results as solid chips with feedback buttons', async () => {
     const { createBadge, stateFromResult } = await import('@/lib/badge');
     const badge = createBadge(document, async () => {});
     badge.update(
@@ -65,6 +65,6 @@ describe('cafe badge', () => {
     expect(root.querySelector('.label')!.textContent).toBe('양산형 의심 높음');
     expect(root.querySelector('.chip')!.classList.contains('snippet')).toBe(false);
     expect(root.querySelector('.basis')!.textContent).toBe('카페 글 · 본문 전체 분석');
-    expect(root.querySelector('button.fb')).toBeNull();
+    expect(root.querySelectorAll('button.fb')).toHaveLength(2);
   });
 });

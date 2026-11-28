@@ -47,6 +47,20 @@ class Post(Base):
     crawled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+class CafeArticle(Base):
+    """카페 글. 수집하지 않으므로 피드백 대상을 가리키는 키만 둔다."""
+
+    __tablename__ = "cafe_articles"
+    __table_args__ = (UniqueConstraint("cafe", "article_id"),)
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    cafe: Mapped[str] = mapped_column(String(50))
+    article_id: Mapped[int] = mapped_column(BigInteger)
+    first_seen_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+
+
 class Signal(Base):
     """신호 원본. 이후 ML 학습 feature로 재사용한다."""
 
@@ -84,7 +98,7 @@ class Score(Base):
 class Feedback(Base):
     __tablename__ = "feedback"
     __table_args__ = (
-        CheckConstraint(TARGET_TYPES, name="feedback_target_type"),
+        CheckConstraint("target_type IN ('blog', 'post', 'cafe')", name="feedback_target_type"),
         CheckConstraint("label IN ('spam', 'ok')", name="feedback_label"),
         Index("ix_feedback_target", "target_type", "target_id"),
     )
@@ -94,4 +108,6 @@ class Feedback(Base):
     target_id: Mapped[int] = mapped_column(BigInteger)
     client_hash: Mapped[str | None] = mapped_column(String(64))
     label: Mapped[str] = mapped_column(String(10))
+    # 사용자가 피드백할 때 본 판정 (basis, score). 확장이 보내는 값이라 분석 참고용이다.
+    context: Mapped[dict | None] = mapped_column(JSONB)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

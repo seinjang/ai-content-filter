@@ -150,3 +150,12 @@ describe('cafe article (full body)', () => {
     expect(JSON.parse(String(fetch.mock.calls.at(-1)![1]!.body)).items).toHaveLength(1);
   });
 });
+
+describe('feedback', () => {
+  it('sends what the user saw along with the label', async () => {
+    const fetch = vi.fn(async (_url: string, _init?: RequestInit) => new Response('{}', { status: 201 }));
+    const service = new ScoreService({ store: memoryStore(), fetch: fetch as unknown as typeof globalThis.fetch, apiBase: async () => 'http://api' });
+    await service.feedback('https://cafe.naver.com/c/1', 'ok', { basis: 'snippet', score: 42 });
+    expect(JSON.parse(String(fetch.mock.calls[0]![1]!.body))).toMatchObject({ url: 'https://cafe.naver.com/c/1', label: 'ok', basis: 'snippet', score: 42 });
+  });
+});

@@ -33,7 +33,7 @@ export default defineBackground(() => {
     }
     if (msg.type === 'feedback') {
       return service
-        .feedback(msg.url, msg.label)
+        .feedback(msg.url, msg.label, msg.shown)
         .then((): FeedbackResponse => ({ ok: true }))
         .catch((e: unknown): FeedbackResponse => ({ ok: false, error: String(e) }));
     }

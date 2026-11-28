@@ -1,7 +1,7 @@
 /**
  * 검색 결과 제목 옆에 붙는 배지. Shadow DOM으로 네이버 페이지 스타일과 격리한다.
  */
-import type { FeedbackLabel, Level, ScoreResult } from './types';
+import type { FeedbackLabel, Level, ScoreResult, ShownScore } from './types';
 
 export const BADGE_TAG = 'acf-badge';
 
@@ -72,7 +72,10 @@ export function stateFromResult(r: ScoreResult): BadgeState {
   return { kind: 'error' };
 }
 
-export function createBadge(doc: Document, onFeedback: (label: FeedbackLabel) => Promise<void>): Badge {
+export function createBadge(
+  doc: Document,
+  onFeedback: (label: FeedbackLabel, shown: ShownScore) => Promise<void>,
+): Badge {
   const host = doc.createElement(BADGE_TAG);
   const root = host.attachShadow({ mode: 'open' });
   root.innerHTML = `<style>${STYLE}</style>
@@ -124,12 +127,10 @@ export function createBadge(doc: Document, onFeedback: (label: FeedbackLabel) =>
     const snippet = s.basis === 'snippet';
     const cafe = s.source === 'cafe';
     const basis = snippet ? '카페 글 · 검색 요약문만 분석' : cafe ? '카페 글 · 본문 전체 분석' : '블로그 · 최근 글 분석';
-    // 피드백 API는 아직 블로그 단위라 카페 글 판정에는 버튼을 두지 않는다.
-    const feedback = snippet
+    const note = snippet
       ? '<div class="ask">요약문만 보고 판정해 정확도가 낮을 수 있어요. 글을 열면 본문으로 다시 분석해요.</div>'
-      : cafe
-        ? ''
-        : `<div class="ask">판정이 맞나요?</div>
+      : '';
+    const feedback = `${note}<div class="ask">판정이 맞나요?</div>
       <div class="actions"><button class="fb" data-label="spam" type="button">양산형 맞음</button>
       <button class="fb" data-label="ok" type="button">양산형 아님</button></div>`;
     panel.innerHTML = `<div class="basis">${basis}</div><div class="score">의심도 ${s.score}점</div>${reasons}
@@ -138,7 +139,7 @@ export function createBadge(doc: Document, onFeedback: (label: FeedbackLabel) =>
       btn.addEventListener('click', async () => {
         const actions = panel.querySelector('.actions')!;
         try {
-          await onFeedback(btn.dataset.label as FeedbackLabel);
+          await onFeedback(btn.dataset.label as FeedbackLabel, { basis: s.basis, score: s.score });
           actions.outerHTML = '<div class="thanks">의견 고마워요. 판정 개선에 쓸게요.</div>';
         } catch {
           actions.insertAdjacentHTML('afterend', '<div class="ask">전송 실패. 잠시 후 다시 시도해 주세요.</div>');

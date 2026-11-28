@@ -58,6 +58,7 @@ flowchart TD
 
 ### `POST /v1/feedback`
 - 배지의 "판정이 틀렸어요" 버튼에서 호출한다. 블로그가 DB에 없으면 먼저 만든 뒤(`ON CONFLICT DO NOTHING`) 피드백을 저장한다.
+- 카페 글 URL도 받는다 (`cafe_articles`, `target_type = 'cafe'`). 사용자가 본 판정(`basis`, `score`)은 `context`에 저장한다. ([05](05-cafe-snippet.md))
 - `client_id`(확장 설치 ID)는 SHA-256 해시로만 저장한다.
 
 ### `GET /healthz`
@@ -73,6 +74,7 @@ erDiagram
     blogs ||--o{ signals : "target_type=blog"
     blogs ||--o{ scores : "target_type=blog"
     blogs ||--o{ feedback : "target_type=blog"
+    cafe_articles ||--o{ feedback : "target_type=cafe"
 
     blogs {
         bigint id PK
@@ -113,7 +115,14 @@ erDiagram
         bigint target_id
         varchar client_hash
         varchar label
+        jsonb context
         timestamptz created_at
+    }
+    cafe_articles {
+        bigint id PK
+        varchar cafe
+        bigint article_id
+        timestamptz first_seen_at
     }
 ```
 
