@@ -9,7 +9,8 @@ import type { ArticleItem, FeedbackLabel, ScoreResult, ShownScore, SnippetItem }
 export const READY_TTL_MS = 6 * 60 * 60 * 1000;
 export const UNAVAILABLE_TTL_MS = 60 * 60 * 1000;
 export const MAX_BATCH = 30;
-export const DEFAULT_API_BASE = 'http://127.0.0.1:8000';
+// 운영 빌드는 .env.production의 WXT_API_BASE를 쓴다 (wxt.config.ts의 host_permissions와 같은 값).
+export const DEFAULT_API_BASE: string = import.meta.env.WXT_API_BASE || 'http://127.0.0.1:8000';
 
 type Cached = Omit<ScoreResult, 'url'> & { expiresAt: number };
 

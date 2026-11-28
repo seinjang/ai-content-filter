@@ -4,6 +4,7 @@ import pytest
 from sqlalchemy import select
 
 from app.cache import LOCK_KEY, SCORE_KEY
+from app.config import settings
 from app.db import Blog, CafeArticle, Feedback
 from app.main import app, get_enqueue
 
@@ -152,7 +153,8 @@ async def test_snippet_scores_cafe_article_without_caching(client, redis):
     assert (r["status"], r["source"], r["basis"]) == ("ready", "cafe", "snippet")
     assert r["level"] == "high"
     assert "협찬·제휴 문구가 보임" in r["reasons"]
-    assert await redis.dbsize() == 0  # 클라이언트가 보낸 문구로 만든 점수는 저장하지 않음
+    # 클라이언트가 보낸 문구로 만든 점수는 저장하지 않음 (요청 제한 카운터만 남음)
+    assert await redis.keys() == ["ratelimit:127.0.0.1"]
 
 
 async def test_snippet_rejects_non_cafe_url(client):
@@ -184,7 +186,7 @@ async def test_article_body_scores_full_without_caching(client, redis):
     r = res.json()
     assert (r["status"], r["source"], r["basis"], r["level"]) == ("ready", "cafe", "full", "high")
     assert "협찬·제휴 문구나 제휴 링크가 있음" in r["reasons"]
-    assert await redis.dbsize() == 0
+    assert await redis.keys() == ["ratelimit:127.0.0.1"]
 
 
 async def test_article_body_rejects_non_cafe_url(client):
@@ -240,3 +242,13 @@ async def test_feedback_is_stored_per_cafe_article_with_context(client, sessionm
 async def test_feedback_rejects_out_of_range_score(client):
     body = {"url": CAFE, "label": "ok", "score": 101}
     assert (await client.post("/v1/feedback", json=body)).status_code == 422
+
+
+async def test_rate_limit_per_ip(client, monkeypatch):
+    monkeypatch.setattr(settings, "rate_limit_per_min", 2)
+    body = {"items": [{"url": "https://cafe.naver.com/zzop/1", "title": "t", "snippet": "s"}]}
+    for _ in range(2):
+        assert (await client.post("/v1/snippets:score", json=body)).status_code == 200
+    res = await client.post("/v1/snippets:score", json=body)
+    assert res.status_code == 429
+    assert 1 <= int(res.headers["retry-after"]) <= 60
