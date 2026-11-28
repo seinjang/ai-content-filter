@@ -8,6 +8,7 @@ import os
 
 os.environ.setdefault("ACF_DATABASE_URL", "postgresql+asyncpg://postgres@localhost:5432/acf_test")
 os.environ.setdefault("ACF_REDIS_URL", "redis://localhost:6379/15")
+os.environ.setdefault("ACF_SAMPLE_POSTS", "5")  # 픽스처 피드가 글 5개 기준
 
 import pytest  # noqa: E402
 from httpx import ASGITransport, AsyncClient  # noqa: E402

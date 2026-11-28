@@ -41,7 +41,7 @@ services:
 
   worker:
     build: ../server
-    command: ["celery", "-A", "app.worker", "worker", "-Q", "analyze", "--concurrency=2", "--loglevel=info"]
+    command: ["celery", "-A", "app.worker", "worker", "-Q", "analyze", "--concurrency=4", "--loglevel=info"]
     environment: *server-env
     depends_on:
       migrate: { condition: service_completed_successfully }

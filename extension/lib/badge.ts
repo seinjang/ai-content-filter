@@ -16,6 +16,7 @@ type BadgeState =
       basis: 'full' | 'snippet';
     }
   | { kind: 'unavailable' }
+  | { kind: 'slow' }
   | { kind: 'error' };
 
 const LABELS: Record<Level, string> = {
@@ -168,6 +169,10 @@ export function createBadge(
         case 'unavailable':
           label.textContent = '분석 불가';
           chip.title = '삭제되었거나 비공개인 블로그';
+          break;
+        case 'slow':
+          label.textContent = '분석 대기 중';
+          chip.title = '분석할 글이 많아 늦어지고 있어요. 잠시 후 새로고침하면 결과가 보여요.';
           break;
         case 'error':
           label.textContent = '분석 실패';

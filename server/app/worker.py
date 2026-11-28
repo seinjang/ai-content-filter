@@ -1,6 +1,6 @@
 """Celery 워커.
 
-실행: celery -A app.worker worker --loglevel=info --concurrency=2
+실행: celery -A app.worker worker --loglevel=info --concurrency=4
 """
 
 import asyncio
@@ -28,7 +28,7 @@ celery_app.conf.update(
     autoretry_for=(CrawlError,),
     retry_backoff=30,
     max_retries=3,
-    rate_limit="30/m",
+    rate_limit="120/m",
 )
 def analyze_blog_task(blog_id: str) -> dict:
     return asyncio.run(_run(blog_id))

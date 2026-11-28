@@ -55,7 +55,7 @@ sequenceDiagram
 
     W->>N: GET rss.blog.naver.com/{blogId}.xml
     N-->>W: 최근 글 목록 (제목, 카테고리, 작성일)
-    loop 최근 글 최대 5개, 호스트별 1초 간격
+    loop 최근 글 최대 3개, 호스트별 0.5초 간격
         W->>N: GET m.blog.naver.com/{blogId}/{logNo}
         N-->>W: 글 HTML
     end
@@ -102,14 +102,16 @@ flowchart TD
 
 | 항목 | 값 | 설정 |
 |---|---|---|
-| 호스트별 최소 요청 간격 | 1초 | `ACF_CRAWL_MIN_INTERVAL_SEC` |
-| 블로그당 본문 수집 글 수 | 5개 | `ACF_SAMPLE_POSTS` |
+| 호스트별 최소 요청 간격 | 0.5초 | `ACF_CRAWL_MIN_INTERVAL_SEC` |
+| 블로그당 본문 수집 글 수 | 3개 | `ACF_SAMPLE_POSTS` |
 | 재시도 대상 | 429, 5xx, 네트워크 오류 | - |
 | 재시도 방식 | HTTP 1·2·4초 백오프 3회, 이후 Celery 재시도 30초 백오프 3회 | - |
 | 404 | 재시도 없이 `unavailable` | - |
 | 그 외 4xx | 재시도 없이 실패 | - |
-| 태스크 처리량 제한 | 워커당 분당 30개 | `rate_limit` |
+| 태스크 처리량 제한 | 워커당 분당 120개 (동시 실행 4개) | `rate_limit` |
 | User-Agent | 프로젝트 이름과 저장소 주소 명시 | - |
+
+- 2026-11-29: 검색 결과 배지가 늦게 뜨는 문제로 속도를 우선해 표본을 5개에서 3개로, 요청 간격을 1초에서 0.5초로 줄이고 동시 실행을 2개에서 4개로 늘렸다. 블로그 12개 분석이 약 7초(블로그당 평균 1.2초)로 줄었다. 네이버에 보내는 요청은 최대 초당 8건이라 차단 징후(429)가 보이면 간격부터 되돌린다.
 
 - RSS 파싱은 `defusedxml`을 써서 엔티티 확장 공격(billion laughs)을 막는다.
 - 네이버 주소는 설정(`ACF_NAVER_RSS_BASE`, `ACF_NAVER_POST_BASE`)으로 바꿀 수 있다. 로컬 가짜 서버로 엔드투엔드 테스트를 할 때 쓴다.
