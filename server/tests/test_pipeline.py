@@ -55,7 +55,7 @@ async def test_template_blog_is_scored_saved_and_cached(client, sessionmaker, re
     assert (blog.blog_id, blog.name) == ("info_bot", "꿀정보 총정리")
     assert len(posts) == 5 and all(p.content_hash for p in posts)
     assert signal.payload["sample_count"] == 5
-    assert (score.score, score.scoring_version) == (result["score"], "rule-v1")
+    assert (score.score, score.scoring_version) == (result["score"], "rule-v2")
 
 
 async def test_unreadable_posts_are_skipped(client, sessionmaker, redis):

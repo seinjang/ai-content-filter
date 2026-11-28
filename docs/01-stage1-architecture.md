@@ -119,7 +119,7 @@ sequenceDiagram
 - `structure_template_score` — 소제목·목차 패턴이 정형화된 정도
 - `image_count`, `text_length`, `has_personal_markers`(날짜·가격·장소 등 구체적 경험 표현)
 
-**점수:** 신호별 정규화 → 가중합 → 0~100. `scoring_version`을 함께 저장해 규칙 변경 전후를 비교할 수 있게 한다.
+**점수:** 신호별 정규화 → 합산(rule-v2부터 noisy-OR, [03 문서](03-week2-worker-pipeline.md#점수-계산-rule-v2) 참고) → 0~100. `scoring_version`을 함께 저장해 규칙 변경 전후를 비교할 수 있게 한다.
 
 ---
 
