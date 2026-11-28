@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- 리얼로그: 후기 말풍선 + 체크. 16px에서도 읽히도록 도형을 단순하게 유지한다. -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#22b36b"/>
+      <stop offset="1" stop-color="#128a50"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#bg)" d="M30 10h68a22 22 0 0 1 22 22v44a22 22 0 0 1-22 22H58l-26 22a4 4 0 0 1-6.6-3.1L26 98a22 22 0 0 1-18-21.6V32a22 22 0 0 1 22-22z"/>
+  <path fill="none" stroke="#fff" stroke-width="13" stroke-linecap="round" stroke-linejoin="round" d="M38 55l17 17 34-34"/>
+</svg>

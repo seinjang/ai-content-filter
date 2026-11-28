@@ -1,6 +1,8 @@
-# ai-content-filter
+# 리얼로그 (ai-content-filter)
 
-네이버 검색 결과에서 양산형/자동화 블로그 글을 구분해 주는 크롬 확장
+<img src="extension/assets/icon.svg" width="64" alt="리얼로그 아이콘">
+
+네이버 검색 결과에서 양산형·광고성 블로그와 카페 글을 구분해, 진짜 후기를 골라 보도록 돕는 크롬 확장
 
 ## 폴더 구조
 
