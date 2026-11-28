@@ -6,7 +6,7 @@
  */
 import { BADGE_TAG, createBadge, stateFromResult, type Badge } from './badge';
 import { parseBlogPostUrl, parseCafeArticleUrl } from './naver';
-import type { FeedbackLabel, ScoreResult, SnippetItem } from './types';
+import type { FeedbackLabel, ScoreResult, ShownScore, SnippetItem } from './types';
 
 const PROCESSED = 'data-acf';
 const MIN_TITLE_LENGTH = 4;
@@ -21,7 +21,7 @@ export interface ScannerDeps {
   scores(urls: string[]): Promise<ScoreResult[]>;
   /** 카페 글처럼 수집할 수 없는 글을 검색 결과의 제목·요약문으로 판정 */
   snippetScores(items: SnippetItem[]): Promise<ScoreResult[]>;
-  feedback(url: string, label: FeedbackLabel): Promise<void>;
+  feedback(url: string, label: FeedbackLabel, shown?: ShownScore): Promise<void>;
   pollIntervalMs?: number;
   maxPolls?: number;
 }
@@ -99,7 +99,7 @@ export class Scanner {
     if (!targets.length) return;
 
     for (const { url, anchor, key } of targets) {
-      const badge = createBadge(this.doc, (label) => this.deps.feedback(url, label));
+      const badge = createBadge(this.doc, (label, shown) => this.deps.feedback(url, label, shown));
       badge.element.setAttribute(PROCESSED, key);
       badge.update({ kind: 'loading' });
       // 가장 긴 링크는 보통 본문 요약이라, 그 앞에 두면 제목 바로 아래에 보인다 (요약이 없으면 제목 앞).

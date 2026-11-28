@@ -4,7 +4,7 @@
  * chrome API에 직접 의존하지 않도록 저장소와 fetch를 주입받는다 (테스트용).
  */
 import { parseBlogPostUrl, parseCafeArticleUrl } from './naver';
-import type { ArticleItem, FeedbackLabel, ScoreResult, SnippetItem } from './types';
+import type { ArticleItem, FeedbackLabel, ScoreResult, ShownScore, SnippetItem } from './types';
 
 export const READY_TTL_MS = 6 * 60 * 60 * 1000;
 export const UNAVAILABLE_TTL_MS = 60 * 60 * 1000;
@@ -119,11 +119,11 @@ export class ScoreService {
     return result;
   }
 
-  async feedback(url: string, label: FeedbackLabel): Promise<void> {
+  async feedback(url: string, label: FeedbackLabel, shown?: ShownScore): Promise<void> {
     const res = await this.deps.fetch(`${await this.deps.apiBase()}/v1/feedback`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ url, label, client_id: await this.clientId() }),
+      body: JSON.stringify({ url, label, client_id: await this.clientId(), ...shown }),
     });
     if (!res.ok) throw new Error(`feedback ${res.status}`);
   }

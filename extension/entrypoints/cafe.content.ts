@@ -1,6 +1,6 @@
 import { BADGE_TAG, createBadge, stateFromResult } from '@/lib/badge';
 import { cafeArticleUrl, extractArticle } from '@/lib/cafe';
-import type { ArticleResponse, Message } from '@/lib/types';
+import type { ArticleResponse, FeedbackResponse, Message } from '@/lib/types';
 
 /** 사용자가 연 카페 글을 본문으로 판정해 글 제목 옆에 배지를 붙인다. */
 export default defineContentScript({
@@ -20,7 +20,10 @@ export default defineContentScript({
       scored = url;
 
       document.querySelector(BADGE_TAG)?.remove(); // 같은 iframe에서 다른 글로 넘어간 경우
-      const badge = createBadge(document, async () => {});
+      const badge = createBadge(document, async (label, shown) => {
+        const res = (await browser.runtime.sendMessage({ type: 'feedback', url, label, shown } satisfies Message)) as FeedbackResponse;
+        if (!res.ok) throw new Error(res.error);
+      });
       badge.update({ kind: 'loading' });
       const title = document.querySelector('.ArticleTitle .title_text') ?? document.querySelector('.title_text');
       if (title) title.insertAdjacentElement('afterend', badge.element);

@@ -138,7 +138,7 @@ describe('Scanner', () => {
 
     root.querySelector<HTMLButtonElement>('button[data-label="ok"]')!.click();
     await vi.waitFor(() => expect(root.querySelector('.thanks')).not.toBeNull());
-    expect(feedback).toHaveBeenCalledWith('https://blog.naver.com/info_bot/100', 'ok');
+    expect(feedback).toHaveBeenCalledWith('https://blog.naver.com/info_bot/100', 'ok', { basis: 'full', score: 94 });
   });
 
   it('escapes reasons from the server', async () => {
@@ -173,7 +173,8 @@ describe('cafe articles', () => {
     const snippetScores = vi.fn(async (items: { url: string }[]) =>
       items.map((i) => ({ ...ready(i.url, '', 82, 'high'), blog_id: null, source: 'cafe' as const, basis: 'snippet' as const })),
     );
-    await new Scanner(document, { scores, feedback: vi.fn(), snippetScores }).scan();
+    const feedback = vi.fn().mockResolvedValue(undefined);
+    await new Scanner(document, { scores, feedback, snippetScores }).scan();
 
     expect(scores).not.toHaveBeenCalled();
     expect(snippetScores).toHaveBeenCalledWith([
@@ -183,7 +184,9 @@ describe('cafe articles', () => {
     expect(root.querySelector('.label')!.textContent).toBe('양산형 의심 높음 · 요약');
     expect(root.querySelector('.chip')!.classList.contains('snippet')).toBe(true);
     expect(root.querySelector('.basis')!.textContent).toBe('카페 글 · 검색 요약문만 분석');
-    expect(root.querySelector('button.fb')).toBeNull();
+    // 카페 글도 피드백을 받는다. 요약문 판정이었다는 것도 함께 보낸다.
+    root.querySelector<HTMLButtonElement>('button[data-label="ok"]')!.click();
+    await vi.waitFor(() => expect(feedback).toHaveBeenCalledWith(CAFE, 'ok', { basis: 'snippet', score: 82 }));
   });
 
   it('labels blog results as full analysis', async () => {
