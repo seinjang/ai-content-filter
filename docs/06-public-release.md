@@ -56,6 +56,22 @@ flowchart LR
    sudo usermod -aG docker $USER   # 다시 로그인
    ```
 
+### 대안: 로컬 PC + Tailscale Funnel (현재 운영 방식)
+
+무료 VPS를 구하지 못해 초기 피드백 단계에서는 운영자 PC를 서버로 쓴다. 공유기 포트를 열지 않고, Tailscale Funnel이 고정 HTTPS 주소(`https://<기기명>.<tailnet>.ts.net`)로 받아 로컬 Caddy(HTTP)로 넘긴다. TLS는 이 PC에서 풀리므로 중계 구간 내용은 Tailscale이 볼 수 없다.
+
+```mermaid
+flowchart LR
+    EXT["Chrome 확장"] -- "HTTPS" --> TS["Tailscale Funnel 중계"] --> PC["운영자 PC<br/>tailscaled → 127.0.0.1:80"] --> CADDY["Caddy (HTTP)"]
+```
+
+1. Tailscale 설치·로그인. 관리 콘솔에서 HTTPS 인증서와 Funnel을 허용한다 (처음 `tailscale funnel`을 실행하면 허용 링크가 나온다).
+2. `infra/.env`: `ACF_DOMAIN=:80`, `ACF_BIND=127.0.0.1` (Caddy가 HTTP만 받고, 이 PC 밖에서는 직접 접속할 수 없다).
+3. 스택 실행 (아래 2. 배포와 같은 명령) 후 `tailscale funnel --bg 80`. 설정은 재부팅 후에도 유지된다.
+4. PC 절전 끄기, Docker Desktop "로그인 시 시작" 켜기. 컨테이너는 `unless-stopped`라 Docker가 뜨면 같이 뜬다.
+
+PC가 꺼져 있으면 확장은 판정 실패를 표시한다. 사용자가 늘면 VPS로 옮기고 `extension/.env.production` 주소만 바꿔 다시 배포한다 (주소가 바뀌면 웹 스토어 업데이트가 필요하다).
+
 ## 2. 배포
 
 ```bash

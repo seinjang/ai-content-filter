@@ -68,7 +68,8 @@ services:
     image: caddy:2
     restart: unless-stopped
     logging: *logging
-    ports: ["80:80", "443:443"]
+    # 로컬 PC 운영(Tailscale Funnel)에서는 ACF_BIND=127.0.0.1로 외부 직접 접속을 막는다.
+    ports: ["${ACF_BIND:-0.0.0.0}:80:80", "${ACF_BIND:-0.0.0.0}:443:443"]
     environment:
       ACF_DOMAIN: ${ACF_DOMAIN:?infra/.env에 ACF_DOMAIN을 설정하세요}
     volumes:
