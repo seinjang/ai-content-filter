@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>리얼로그 — 진짜 후기를 골라 보는 네이버 검색 도우미</title>
+  <meta name="description" content="네이버 검색 결과의 블로그·카페 글에 광고·양산형 의심도 배지를 붙여, 직접 경험을 담은 진짜 후기를 골라 보도록 돕는 Chrome 확장입니다." />
+  <link rel="icon" href="/icon.png" />
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+<main>
+  <header><img src="/icon.png" alt="" /><h1>리얼로그</h1></header>
+  <p class="lead">네이버 검색 결과의 블로그·카페 글 옆에 광고·양산형 의심도를 표시해, 직접 경험을 담은 진짜 후기를 골라 보도록 돕는 Chrome 확장입니다.</p>
+
+  <div class="chips" aria-label="배지 예시">
+    <span class="chip low">양산형 의심 낮음</span>
+    <span class="chip medium">양산형 의심 보통</span>
+    <span class="chip high">양산형 의심 높음</span>
+  </div>
+
+  <h2>어떻게 판정하나요</h2>
+  <ul>
+    <li><strong>블로그:</strong> 공개 RSS와 최근 글 몇 개를 보고 게시 빈도, 제휴 링크, 정형화된 제목·소제목·문체, 키워드 반복 같은 신호를 계산합니다. 직접 경험을 담은 표현이 많으면 점수를 낮춥니다.</li>
+    <li><strong>카페:</strong> 검색 결과의 제목과 요약문으로 먼저 판정하고, 사용자가 글을 직접 열면 화면에 보이는 본문으로 다시 판정합니다.</li>
+    <li>신호 하나만으로는 '높음'이 되지 않고, 여러 근거가 겹쳐야 '높음'이 됩니다. 배지를 누르면 판정 근거를 볼 수 있습니다.</li>
+  </ul>
+
+  <h2>판정이 틀렸다면</h2>
+  <p>배지를 눌러 "양산형 맞음 / 양산형 아님"을 알려 주세요. 보내 주신 의견은 판정 기준을 고치는 데만 쓰입니다.</p>
+
+  <footer>
+    <a href="/privacy">개인정보처리방침</a> ·
+    <a href="https://github.com/seinjang/ai-content-filter">소스 코드</a> ·
+    <a href="https://github.com/seinjang/ai-content-filter/issues">문의·오류 신고</a>
+    <p>리얼로그는 네이버와 관련이 없는 개인 프로젝트입니다. 판정은 자동 추정이므로 참고용으로만 사용해 주세요.</p>
+  </footer>
+</main>
+</body>
+</html>

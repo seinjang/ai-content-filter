@@ -67,6 +67,25 @@ def get_enqueue():
     return _enqueue_with_celery
 
 
+async def rate_limit(request: Request) -> None:
+    """IP당 분당 요청 수 제한 (고정 1분 창). 공개 서버에서 수집 대기열을 넘치게 하는 남용을 막는다.
+
+    Caddy 뒤에서는 uvicorn --proxy-headers가 X-Forwarded-For로 실제 IP를 채운다.
+    """
+    redis: Redis = request.app.state.redis
+    ip = request.client.host if request.client else "unknown"
+    key = f"ratelimit:{ip}"
+    count = await redis.incr(key)
+    if count == 1:
+        await redis.expire(key, 60)
+    if count > settings.rate_limit_per_min:
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            "요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.",
+            headers={"Retry-After": str(max(1, await redis.ttl(key)))},
+        )
+
+
 SessionDep = Annotated[AsyncSession, Depends(get_session)]
 RedisDep = Annotated[Redis, Depends(get_redis)]
 EnqueueDep = Annotated[object, Depends(get_enqueue)]
@@ -122,7 +141,7 @@ class ScoreBatchResponse(BaseModel):
     results: list[ScoreResult]
 
 
-@app.post("/v1/scores:batch")
+@app.post("/v1/scores:batch", dependencies=[Depends(rate_limit)])
 async def score_batch(
     body: ScoreBatchRequest, redis: RedisDep, enqueue: EnqueueDep
 ) -> ScoreBatchResponse:
@@ -181,7 +200,7 @@ class SnippetScoreRequest(BaseModel):
     items: list[SnippetItem] = Field(min_length=1, max_length=settings.max_batch_size)
 
 
-@app.post("/v1/snippets:score")
+@app.post("/v1/snippets:score", dependencies=[Depends(rate_limit)])
 async def score_snippets(body: SnippetScoreRequest) -> ScoreBatchResponse:
     """카페 글처럼 수집할 수 없는 글을 검색 결과 문구로 판정한다.
 
@@ -217,7 +236,7 @@ class ArticleScoreRequest(BaseModel):
     links: list[Annotated[str, Field(max_length=2048)]] = Field(default=[], max_length=500)
 
 
-@app.post("/v1/articles:score")
+@app.post("/v1/articles:score", dependencies=[Depends(rate_limit)])
 async def score_article_body(body: ArticleScoreRequest) -> ScoreResult:
     """사용자가 연 카페 글의 본문으로 판정한다. 본문도 클라이언트가 보내므로 저장하지 않는다."""
     if parse_cafe_article_url(body.url) is None:
@@ -249,7 +268,7 @@ class FeedbackRequest(BaseModel):
     score: int | None = Field(default=None, ge=0, le=100)
 
 
-@app.post("/v1/feedback", status_code=status.HTTP_201_CREATED)
+@app.post("/v1/feedback", status_code=status.HTTP_201_CREATED, dependencies=[Depends(rate_limit)])
 async def create_feedback(body: FeedbackRequest, session: SessionDep) -> dict:
     if ref := parse_blog_post_url(body.url):
         await session.execute(

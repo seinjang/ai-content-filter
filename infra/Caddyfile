@@ -1,0 +1,23 @@
+{
+	# 앞단 프록시(Tailscale Funnel 등)가 보낸 X-Forwarded-For를 그대로 넘겨 IP별 요청 제한이 실제 접속 IP로 동작하게 한다.
+	servers {
+		trusted_proxies static private_ranges
+	}
+}
+
+# 도메인 하나로 API와 소개·개인정보처리방침 페이지를 함께 서비스한다. HTTPS 인증서는 Caddy가 자동 발급.
+# 로컬 PC 운영에서는 ACF_DOMAIN=:80 으로 HTTP만 받고 HTTPS는 Tailscale Funnel이 맡는다.
+{$ACF_DOMAIN} {
+	encode gzip
+
+	@api path /v1/* /healthz
+	handle @api {
+		reverse_proxy api:8000
+	}
+
+	handle {
+		root * /srv/site
+		try_files {path} {path}.html {path}/index.html
+		file_server
+	}
+}

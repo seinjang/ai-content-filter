@@ -1,0 +1,83 @@
+# 운영 서버용. 실행: docker compose -f docker-compose.prod.yml --env-file .env up -d --build
+# 개발용(docker-compose.yml)과 달리 DB·Redis 포트를 열지 않고, Caddy만 80/443을 연다.
+name: realog
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "3" }
+
+services:
+  postgres:
+    image: postgres:16
+    restart: unless-stopped
+    logging: *logging
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?infra/.env에 POSTGRES_PASSWORD를 설정하세요}
+      POSTGRES_DB: acf
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d acf"]
+      interval: 3s
+      retries: 20
+
+  redis:
+    image: redis:7
+    restart: unless-stopped
+    logging: *logging
+    # TTL이 있는 캐시·락·요청 제한 키만 밀어내고, TTL 없는 Celery 대기열은 지킨다.
+    command: ["redis-server", "--maxmemory", "256mb", "--maxmemory-policy", "volatile-lru"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      retries: 20
+
+  migrate:
+    build: ../server
+    command: ["alembic", "upgrade", "head"]
+    environment: &server-env
+      ACF_DATABASE_URL: postgresql+asyncpg://postgres:${POSTGRES_PASSWORD}@postgres:5432/acf
+      ACF_REDIS_URL: redis://redis:6379/0
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  api:
+    build: ../server
+    restart: unless-stopped
+    logging: *logging
+    # Caddy를 거쳐서만 들어오므로 X-Forwarded-For를 믿고 실제 IP로 요청 제한을 건다.
+    # 접근 로그는 끈다: IP는 요청 제한용으로 Redis에 60초만 남는다 (개인정보처리방침과 일치).
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000",
+              "--proxy-headers", "--forwarded-allow-ips", "*", "--no-access-log"]
+    environment: *server-env
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
+  worker:
+    build: ../server
+    restart: unless-stopped
+    logging: *logging
+    command: ["celery", "-A", "app.worker", "worker", "-Q", "analyze", "--concurrency=4", "--loglevel=info"]
+    environment: *server-env
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    logging: *logging
+    # 로컬 PC 운영(Tailscale Funnel)에서는 ACF_BIND=127.0.0.1로 외부 직접 접속을 막는다.
+    ports: ["${ACF_BIND:-0.0.0.0}:80:80", "${ACF_BIND:-0.0.0.0}:443:443"]
+    environment:
+      ACF_DOMAIN: ${ACF_DOMAIN:?infra/.env에 ACF_DOMAIN을 설정하세요}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ../site:/srv/site:ro
+      - caddy_data:/data
+    depends_on: [api]
+
+volumes:
+  pgdata:
+  caddy_data:

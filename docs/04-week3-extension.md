@@ -132,7 +132,7 @@ stateDiagram-v2
 | 권한 | 이유 |
 |---|---|
 | `storage` | 점수 캐시, 설치 ID, 서버 주소 |
-| `host_permissions`: `localhost:8000`, `127.0.0.1:8000` | 기본 분석 서버 |
+| `host_permissions`: 빌드 시 `WXT_API_BASE` 서버 하나 (없으면 `localhost:8000`, `127.0.0.1:8000`) | 기본 분석 서버. [06 공개 배포](06-public-release.md#5-확장-운영-빌드) 참고 |
 | `optional_host_permissions`: 모든 http(s) | 옵션에서 다른 서버 주소를 저장할 때 **그 주소만** 사용자 승인으로 요청 |
 | content script: `search.naver.com`, `m.search.naver.com` | 배지를 붙일 페이지 |
 | content script: `cafe.naver.com` (모든 프레임) | 사용자가 연 카페 글을 본문으로 판정 ([05](05-cafe-snippet.md)) |
