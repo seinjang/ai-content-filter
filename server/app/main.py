@@ -268,9 +268,7 @@ class FeedbackRequest(BaseModel):
     score: int | None = Field(default=None, ge=0, le=100)
 
 
-@app.post(
-    "/v1/feedback", status_code=status.HTTP_201_CREATED, dependencies=[Depends(rate_limit)]
-)
+@app.post("/v1/feedback", status_code=status.HTTP_201_CREATED, dependencies=[Depends(rate_limit)])
 async def create_feedback(body: FeedbackRequest, session: SessionDep) -> dict:
     if ref := parse_blog_post_url(body.url):
         await session.execute(
